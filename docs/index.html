@@ -122,7 +122,7 @@ footer{border-top:1px solid var(--border);margin-top:36px;padding:26px 0 40px;co
       <div class="card"><div class="ico">03</div><h3>持久化会话</h3><p>每平台独立 <code>.pw-profile/</code>，人工完成一次人机验证后 Cookie 与设备指纹跨重启复用，后续采集自动接续。</p></div>
       <div class="card"><div class="ico">04</div><h3>页面内扫码登录</h3><p>BOSS 微信小程序码、智联微信二维码直接显示在管理页，走平台自身接口轮询状态，成功后自动导出 Cookie。</p></div>
       <div class="card"><div class="ico">05</div><h3>SSE 实时状态</h3><p>任务状态、登录会话、扫码进度通过 Server-Sent Events 推送，页面无需轮询即可看到 <code>idle → waiting_user → verified → completed</code>。</p></div>
-      <div class="card"><div class="ico">06</div><h3>不伪造数据</h3><p>极验图片点选、EdgeOne 人机验证一律如实上报为 <code>needs_login</code>，不做模拟点击、不生成假岗位或假投递结果。</p></div>
+      <div class="card"><div class="ico">06</div><h3>统一存储基础</h3><p>单一 <code>data/</code> 目录、每线程 WAL 连接、版本化迁移、8 张规范表与 Repository 层；兼容门面让 104 个 API 无需改动。</p></div>
     </div>
   </section>
 
@@ -139,9 +139,9 @@ footer{border-top:1px solid var(--border);margin-top:36px;padding:26px 0 40px;co
         <div class="arrow">→</div>
         <div class="node"><b>Playwright</b><small>Chromium + 持久化 profile</small></div>
         <div class="arrow">→</div>
-        <div class="node"><b>sqlite3</b><small>复用原库 17 张表</small></div>
+        <div class="node"><b>storage/</b><small>WAL · 8 张规范表 · 版本化迁移</small></div>
       </div>
-      <div class="note">干净 clone 时 <code>db/getjobs.db</code> 会被自动从纯结构 <code>schema.sql</code> 引导创建（不含任何私有数据），因此 CI 可以直接跑完整自检。</div>
+      <div class="note">干净 clone 时统一数据目录 <code>data/</code> 会被自动创建：WAL 主库按版本 2 幂等建表，并导入 674 条公开城市/薪资字典（不含任何私有数据）。<code>db.py</code> 作为兼容门面保持 104 个 API 的列名与响应结构不变。</div>
     </div>
   </section>
 
@@ -196,7 +196,7 @@ POST /api/boss/qr-login/cancel
 <span class="c"># 浏览器自检</span>
 GET  /api/playwright/status
 GET  /api/playwright/probe?platform=liepin&amp;persistent=true</pre>
-    <div class="note">平台占位符为 <code>boss | liepin | 51job | zhilian</code>；浏览器二进制、持久化 profile、真实 Cookie 与数据库均被 <code>.gitignore</code> 排除，不会进入公共仓库。</div>
+    <div class="note">平台占位符为 <code>boss | liepin | 51job | zhilian</code>；统一 <code>data/</code> 目录（WAL 主库、持久化 profile、真实 Cookie、二维码预览）被 <code>.gitignore</code> 排除，不会进入公共仓库；可用 <code>GETJOBS_DATA_DIR</code> 改位置。</div>
   </section>
 
   <footer>

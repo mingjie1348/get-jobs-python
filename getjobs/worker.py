@@ -9,7 +9,7 @@ human-verification challenge (geetest image picking / Tencent EdgeOne
 checkbox). Automation must not solve those challenges: instead ``run_login``
 opens a headed WSLg window on the real verification page, waits for a human to
 pass it once, then continues collecting **in the same browser session** and
-persists that session (``.pw-profile/<platform>``) for later workers.
+persists that session under the unified data directory for later workers.
 
 The worker never fabricates deliveries: it reports ``running`` -> ``completed``
 / ``needs_login`` / ``blocked`` with the real page outcome.
@@ -29,7 +29,9 @@ BROWSERS_PATH = os.environ.get(
     "PLAYWRIGHT_BROWSERS_PATH", os.path.join(_ROOT, ".pw-browsers"))
 # Persistent browser profiles keep human-verification state (cookies,
 # localStorage, device fingerprint) across restarts.
-PROFILE_ROOT = os.path.join(_ROOT, ".pw-profile")
+from .storage import paths
+
+PROFILE_ROOT = paths.profile_root()
 
 COOKIE_DOMAIN = {
     "boss": ".zhipin.com",
@@ -177,10 +179,7 @@ def _city_code(platform: str, cfg: dict):
         return ""
     if raw.isdigit():
         return raw
-    table = db.OPTION_TABLES[platform]
-    hit = db.row("select code from %s where name = ? or code = ? limit 1" % table,
-                 (raw, raw))
-    return str(hit["code"]) if hit else raw
+    return db.find_option_code(platform, raw) or raw
 
 
 def search_url(platform: str, cfg: dict, keyword_index: int = 0):
@@ -233,17 +232,7 @@ def inject_saved_cookies(context, platform: str):
 
 # ------------------------------------------------------------------ persistence
 def _insert_job(platform: str, job: dict):
-    table = db.DATA_TABLES[platform]
-    cols = [c for c in db.columns(table) if c in job and job[c] is not None]
-    if not cols:
-        return False
-    placeholders = ", ".join("?" for _ in cols)
-    try:
-        db.execute("insert or ignore into %s (%s) values (%s)" %
-                   (table, ", ".join(cols), placeholders), [job[c] for c in cols])
-        return True
-    except Exception:
-        return False
+    return db.insert_job(platform, job)
 
 
 COMPANY_RE = __import__("re").compile(

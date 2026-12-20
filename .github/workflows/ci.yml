@@ -46,7 +46,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
-      - name: Bootstrap check (clean clone has no db/getjobs.db)
+      - name: Bootstrap check (versioned schema, WAL, 674 public options)
         run: python .github/scripts/bootstrap_check.py
 
       - name: Start server & smoke test

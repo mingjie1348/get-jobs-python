@@ -15,7 +15,9 @@ from . import db, runtime
 router = APIRouter(prefix="/api")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RESUME_PATH = os.path.join(ROOT, "data", "resume.png")
+from .storage import paths
+
+RESUME_PATH = paths.resume_path()
 
 
 def ok(data: Any = None, message: str = "ok"):

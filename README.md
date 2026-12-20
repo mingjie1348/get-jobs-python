@@ -12,7 +12,7 @@ Java 版完整备份在 `../get_jobs_java_backup/`（1.5G，含源码、gradle�
 | 层 | 原实现 | Python 版 |
 | --- | --- | --- |
 | HTTP 服务 | Spring Boot / Tomcat | FastAPI + uvicorn |
-| 数据库 | MyBatis-Plus + SQLite JDBC | 标准库 `sqlite3`（复用同一个 `db/getjobs.db`） |
+| 数据库 | MyBatis-Plus + SQLite JDBC | 标准库 `sqlite3` + WAL + 版本化迁移（统一 `data/getjobs.db`，8 张规范表） |
 | 页面 | Next.js 16 静态导出 | Jinja2 服务端渲染 + 少量原生 JS，无 Node/构建链 |
 | 浏览器自动化 | playwright-java + patchright | playwright-python + 自带 Chromium 161 |
 | 任务调度 | Spring `@Async` / 线程池 | daemon 线程 + SSE 事件总线 |
@@ -30,9 +30,10 @@ python-multipart、playwright），再执行一次 `python -m playwright install
 浏览器二进制默认在项目 `.pw-browsers/` 或 `~/.cache/ms-playwright`，由
 `getjobs/worker.py` 自动定位，不需要 `PLAYWRIGHT_BROWSERS_PATH`。
 
-`db/getjobs.db` 与所有登录态/Cookie/会话 profile 都被 `.gitignore` 排除，**不进入公共仓库**。
-干净克隆首次启动时，`getjobs/db.py` 会用纯结构 `getjobs/schema.sql` 自动创建一个**空的**同名库
-（18 张表、无任何私有数据），因此 CI 与新人本地都能直接跑起来。
+所有可变状态统一放在 `data/`（可用 `GETJOBS_DATA_DIR` 环境变量改位置），该目录被
+`.gitignore` 排除，**不进入公共仓库**：WAL 主库、持久化浏览器 profile、二维码预览、简历图片都在其中。
+干净克隆首次启动时 `getjobs/db.py` 会自动执行 `storage.migrate()` 建库并导入 674 条公开字典，
+因此 CI 与新人本地都能直接跑起来。
 
 - API + 页面：`http://localhost:9527`
 - 页面镜像：`http://localhost:6866`（同一进程，任务状态共享）
@@ -54,9 +55,12 @@ getjobs/
   web.py                 Jinja2 页面路由
   templates/             base/index/env_config/ai_config/platform/analysis
   static/                app.css、app.js
-db/getjobs.db            原库（gitignore，首次启动由 schema.sql 引导创建）
+data/                    统一运行时数据目录（gitignore，GETJOBS_DATA_DIR 可覆盖）
+  getjobs.db             WAL 主库，8 张规范表，启动时自动建/升级
+  profiles/<platform>/    持久化浏览器会话；qr-preview/、resume.png
 .pydeps/                 Python 依赖（本地开发，gitignore）
-getjobs/schema.sql       纯结构建表语句，用于干净 clone 自动引导
+getjobs/storage/         存储基础：paths / connection / schema / repository / compat / options_seed.json
+getjobs/db.py             兼容门面，保持 104 个 API 的旧列名与调用方式不变
 .github/workflows/        CI（ci.yml）与 Pages 部署（pages.yml）
 .github/scripts/          bootstrap_check.py、smoke.py（CI 自检，本地可复跑）
 docs/index.html          GitHub Pages 静态项目主页
@@ -146,6 +150,33 @@ curl -X POST http://localhost:9527/api/boss/qr-login/cancel  # 取消会话
 平台端点包含 config / options / cookie / login-status / login / login-finish /
 qr-login(GET/POST) / qr-login/cancel / start / stop / status / stats / list / reload / health / stream（SSE）。
 
+## 存储基础
+
+早期版本直接复用 Java 版遗留的 18 张表（每个平台一套近乎重复的 config / data / option），
+每次查询新建连接、没有 WAL、没有迁移版本。重设计后统一为：
+
+| 层 | 文件 | 职责 |
+| --- | --- | --- |
+| 路径 | `storage/paths.py` | 唯一的可变数据根目录 `data/`（`GETJOBS_DATA_DIR` 可覆盖），派生 db / profiles / qr / resume |
+| 连接 | `storage/connection.py` | 每线程一个 WAL 连接、`busy_timeout=30s`、外键开启、`transaction()` 显式提交/回滚 |
+| 迁移 | `storage/schema.py` | `PRAGMA user_version` 版本化幂等迁移、`schema_meta` 记录；v2 共 8 张规范表 |
+| 字典 | `storage/options_seed.json` | 674 条公开城市/薪资/行业代码，随仓库分发，干净 clone 即可用 |
+| 仓储 | `storage/repository.py` | 所有读写入口，`jobs` 为唯一岗位表，平台专有字段存 `raw` JSON |
+| 兼容 | `storage/compat.py` + `db.py` | 旧逻辑表名/列清单映射，**104 个 HTTP 端点与响应列形状不变** |
+
+规范表：`jobs`(platform + 统一字段 + raw)、`platform_config`、`platform_option`、
+`config`、`cookie`、`ai`、`blacklist`、`schema_meta`。`jobs` 以 `(platform, job_key)` 去重，
+`list_data()` 会把统一行还原成各平台原有的列名，`stats()` 按 `platform` 聚合，
+因此 `worker.py` 只改为调用 `db.insert_job()` / `db.find_option_code()`，不再拼 SQL 表名。
+
+```bash
+curl http://localhost:9527/api/playwright/diagnose   # 可见 tables / 浏览器状态
+python -c "from getjobs import db; print(db.storage_info())"  # 版本、WAL、表清单
+```
+
+旧库已备份在 `~/jobs/storage_backup/getjobs_legacy_20261220.db`（216K），
+当前 `data/` 为按新 schema 重建的空库，仅含结构与公开字典。
+
 ## CI 与项目主页
 
 `.github/workflows/ci.yml`：push / PR 到 `main`、`workflow_dispatch` 触发，
@@ -153,7 +184,7 @@ qr-login(GET/POST) / qr-login/cancel / start / stop / status / stats / list / re
 每次运行依次做：
 
 1. `compileall` 全量语法检查，安装 `requirements.txt`；
-2. `bootstrap_check.py` 验证**无 db 目录**的干净环境能自动建库且 16 张核心表齐全；
+2. `bootstrap_check.py` 验证**无 data 目录**的干净环境能自动建库：schema v2、WAL、8 张规范表、674 条公开字典；
 3. 后台启动 `serve.py`（`PORT_API/PORT_WEB` 默认 9527/6866），`smoke.py` 等待就绪后
    自检 **27 个端点**：health / version / config / playwright status、四平台
    status·stats·login-status、两个 qr-login、OpenAPI（104 路径）、6 个页面、静态资源；
