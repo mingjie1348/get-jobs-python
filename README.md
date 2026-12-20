@@ -1,5 +1,9 @@
 # 🍀 Get Jobs — Python 版
 
+[![CI](https://github.com/mingjie1348/get-jobs-python/actions/workflows/ci.yml/badge.svg)](https://github.com/mingjie1348/get-jobs-python/actions/workflows/ci.yml) [![Pages](https://github.com/mingjie1348/get-jobs-python/actions/workflows/pages.yml/badge.svg)](https://mingjie1348.github.io/get-jobs-python/) `Python 3.11+`
+
+**项目主页**：https://mingjie1348.github.io/get-jobs-python/ · **源码**：https://github.com/mingjie1348/get-jobs-python
+
 原 Java Spring Boot 3.5 + Next.js 16 项目已**原地替换为纯 Python 实现**。
 Java 版完整备份在 `../get_jobs_java_backup/`（1.5G，含源码、gradle、front、原 README）。
 
@@ -20,10 +24,15 @@ cd ~/jobs/get_jobs
 ./start.sh
 ```
 
-依赖已装在项目内 `.pydeps/`（用 `PYTHONPATH` 加载，无需 sudo / venv）：
-fastapi、uvicorn、jinja2、python-multipart、playwright。浏览器二进制在
-`.pw-browsers/`（Chrome for Testing 161 + headless shell + ffmpeg，约 550MB），
-由 `getjobs/worker.py` 按项目路径自动定位，不需要 `PLAYWRIGHT_BROWSERS_PATH`。
+从公共仓库**干净克隆**时用 `requirements.txt` 安装（fastapi、uvicorn、jinja2、
+python-multipart、playwright），再执行一次 `python -m playwright install chromium`；
+本地开发也可把依赖装在项目内 `.pydeps/`（`start.sh` 用 `PYTHONPATH` 加载，无需 sudo / venv）。
+浏览器二进制默认在项目 `.pw-browsers/` 或 `~/.cache/ms-playwright`，由
+`getjobs/worker.py` 自动定位，不需要 `PLAYWRIGHT_BROWSERS_PATH`。
+
+`db/getjobs.db` 与所有登录态/Cookie/会话 profile 都被 `.gitignore` 排除，**不进入公共仓库**。
+干净克隆首次启动时，`getjobs/db.py` 会用纯结构 `getjobs/schema.sql` 自动创建一个**空的**同名库
+（18 张表、无任何私有数据），因此 CI 与新人本地都能直接跑起来。
 
 - API + 页面：`http://localhost:9527`
 - 页面镜像：`http://localhost:6866`（同一进程，任务状态共享）
@@ -45,8 +54,12 @@ getjobs/
   web.py                 Jinja2 页面路由
   templates/             base/index/env_config/ai_config/platform/analysis
   static/                app.css、app.js
-db/getjobs.db            原库，17 张表数据保留
-.pydeps/                 Python 依赖
+db/getjobs.db            原库（gitignore，首次启动由 schema.sql 引导创建）
+.pydeps/                 Python 依赖（本地开发，gitignore）
+getjobs/schema.sql       纯结构建表语句，用于干净 clone 自动引导
+.github/workflows/        CI（ci.yml）与 Pages 部署（pages.yml）
+.github/scripts/          bootstrap_check.py、smoke.py（CI 自检，本地可复跑）
+docs/index.html          GitHub Pages 静态项目主页
 .pw-browsers/            playwright 自带 Chromium
 .pw-profile/<platform>/   持久化浏览器会话（人工验证一次后长期复用）
 ```
@@ -132,6 +145,32 @@ curl -X POST http://localhost:9527/api/boss/qr-login/cancel  # 取消会话
 `/api/{boss|liepin|51job|zhilian}/*`、`/api/playwright/*`、`/api/jobs/login-status/stream`。
 平台端点包含 config / options / cookie / login-status / login / login-finish /
 qr-login(GET/POST) / qr-login/cancel / start / stop / status / stats / list / reload / health / stream（SSE）。
+
+## CI 与项目主页
+
+`.github/workflows/ci.yml`：push / PR 到 `main`、`workflow_dispatch` 触发，
+`contents: read` 最小权限，同 ref 自动取消重复运行，Python 3.11 / 3.12 / 3.13 矩阵 + pip 缓存。
+每次运行依次做：
+
+1. `compileall` 全量语法检查，安装 `requirements.txt`；
+2. `bootstrap_check.py` 验证**无 db 目录**的干净环境能自动建库且 16 张核心表齐全；
+3. 后台启动 `serve.py`（`PORT_API/PORT_WEB` 默认 9527/6866），`smoke.py` 等待就绪后
+   自检 **27 个端点**：health / version / config / playwright status、四平台
+   status·stats·login-status、两个 qr-login、OpenAPI（104 路径）、6 个页面、静态资源；
+4. 失败时上传服务日志 artifact。smoke 只用标准库、不访问任何外部招聘站点，稳定且快。
+
+`.github/workflows/pages.yml`：`docs/**` 变更或手动触发时用官方
+`configure-pages` / `upload-pages-artifact` / `deploy-pages` 部署静态主页，
+`concurrency: pages` 不取消进行中的部署。
+
+本地复现（与 CI 完全一致，不联网）：
+
+```bash
+python -m compileall -q app.py serve.py getjobs .github/scripts
+python .github/scripts/bootstrap_check.py
+python serve.py &
+python .github/scripts/smoke.py http://localhost:9527
+```
 
 ## 已知限制
 

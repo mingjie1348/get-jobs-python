@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get Jobs · Python 全栈版</title>
+<meta name="description" content="用 FastAPI + Playwright 重写的求职信息采集管理平台：单进程双端口、四平台真实采集、持久化浏览器会话、页面内扫码登录。">
+<meta name="author" content="mingjie1348">
+<meta property="og:title" content="Get Jobs · Python 全栈版">
+<meta property="og:description" content="FastAPI + Playwright 重写的四平台求职采集管理平台">
+<meta property="og:type" content="website">
+<meta name="color-scheme" content="light dark">
+<style>
+:root{
+  --bg:#f6f8fb; --surface:#fff; --surface-2:#f0f4f9; --text:#16202e; --muted:#5b6b80;
+  --border:#dde5ef; --accent:#1f6feb; --accent-soft:#e8f1ff; --green:#12805c;
+  --amber:#a86a00; --red:#c0392b; --shadow:0 1px 2px rgba(16,32,56,.06),0 8px 28px rgba(16,32,56,.06);
+  --radius:14px; --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0d1420; --surface:#151f2e; --surface-2:#1b2839; --text:#e9f0f9; --muted:#9aabc0;
+    --border:#2a3a50; --accent:#6ba6ff; --accent-soft:#1c3050; --green:#4fd1a5;
+    --amber:#f0b95c; --red:#ff8b80; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 28px rgba(0,0,0,.25);
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  line-height:1.7;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px;flex-wrap:wrap}
+.brand{font-weight:700;font-size:17px;letter-spacing:.2px;color:var(--text)}
+.brand span{color:var(--accent)}
+.links{display:flex;gap:20px;font-size:14px;flex-wrap:wrap}
+.hero{padding:76px 0 44px;text-align:center}
+.badge{display:inline-block;background:var(--accent-soft);color:var(--accent);
+  border:1px solid var(--border);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:600}
+h1{font-size:clamp(34px,6vw,54px);line-height:1.2;margin:20px 0 14px;letter-spacing:-.5px}
+h1 em{font-style:normal;color:var(--accent)}
+.lead{max-width:660px;margin:0 auto;color:var(--muted);font-size:17px}
+.cta{display:flex;gap:12px;justify-content:center;margin-top:30px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:10px;
+  font-weight:600;font-size:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);
+  box-shadow:var(--shadow)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn:hover{text-decoration:none;transform:translateY(-1px)}
+section{padding:44px 0}
+h2{font-size:24px;margin:0 0 8px;letter-spacing:-.2px}
+.sub{color:var(--muted);margin:0 0 26px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:22px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 8px;font-size:16px}
+.card p{margin:0;color:var(--muted);font-size:14px}
+.ico{width:34px;height:34px;border-radius:9px;background:var(--accent-soft);color:var(--accent);
+  display:grid;place-items:center;font-weight:700;margin-bottom:14px;font-size:16px}
+.arch{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:26px;box-shadow:var(--shadow)}
+.flow{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap;margin:18px 0}
+.node{flex:1 1 150px;min-width:140px;background:var(--surface-2);border:1px solid var(--border);
+  border-radius:10px;padding:14px;text-align:center;font-size:13px}
+.node b{display:block;font-size:14px;margin-bottom:4px}
+.node small{color:var(--muted)}
+.arrow{display:grid;place-items:center;color:var(--muted);font-size:18px}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);overflow:hidden;font-size:14px;box-shadow:var(--shadow)}
+th,td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--border)}
+th{background:var(--surface-2);font-weight:600;font-size:13px}
+tr:last-child td{border-bottom:none}
+.tag{font-family:var(--mono);font-size:12px;padding:2px 8px;border-radius:6px;background:var(--surface-2);
+  border:1px solid var(--border)}
+.ok{color:var(--green);font-weight:600}
+.warn{color:var(--amber);font-weight:600}
+pre{background:#0f1a2b;color:#dce8f7;border-radius:var(--radius);padding:20px 22px;overflow-x:auto;
+  font-family:var(--mono);font-size:13px;line-height:1.7;box-shadow:var(--shadow)}
+pre .c{color:#7f96b3}
+code{font-family:var(--mono);font-size:.92em}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:720px){.two{grid-template-columns:1fr}.hero{padding-top:52px}.arrow{display:none}}
+footer{border-top:1px solid var(--border);margin-top:36px;padding:26px 0 40px;color:var(--muted);font-size:13px}
+.note{background:var(--accent-soft);border:1px solid var(--border);border-left:3px solid var(--accent);
+  border-radius:10px;padding:14px 18px;font-size:14px;margin-top:18px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <div class="brand">🍀 Get Jobs <span>/ Python</span></div>
+    <nav class="links" aria-label="站内导航">
+      <a href="#features">特性</a><a href="#arch">架构</a><a href="#platforms">平台</a>
+      <a href="#start">快速开始</a><a href="#api">API</a>
+      <a href="https://github.com/mingjie1348/get-jobs-python">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <span class="badge">FastAPI · SQLite · Playwright · 零 Node 构建链</span>
+    <h1>四平台求职采集，<em>纯 Python</em> 全栈实现</h1>
+    <p class="lead">原 Java Spring Boot 3.5 + Next.js 16 项目原地重写为单进程 Python 服务：一个 uvicorn 进程同时提供 REST API 与服务端渲染管理页，真实浏览器采集 BOSS直聘 / 猎聘 / 51job / 智联招聘。</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/mingjie1348/get-jobs-python">查看源码</a>
+      <a class="btn" href="#start">快速开始</a>
+      <a class="btn" href="https://github.com/mingjie1348/get-jobs-python/actions/workflows/ci.yml">CI 状态 ↗</a>
+    </div>
+  </div>
+
+  <section id="features">
+    <h2>核心特性</h2>
+    <p class="sub">保留原有 SQLite 数据库与配置数据结构，重写全部服务层与采集层。</p>
+    <div class="grid">
+      <div class="card"><div class="ico">01</div><h3>单进程双端口</h3><p>uvicorn 单进程同时监听 9527（API）与 6866（页面镜像），任务状态与 SSE 订阅者天然共享，无需跨进程同步。</p></div>
+      <div class="card"><div class="ico">02</div><h3>真实浏览器采集</h3><p>playwright-python 驱动自带 Chromium，按配置表拼真实搜索 URL；选择器未命中时用 DOM 启发式自适应发现卡片 class。</p></div>
+      <div class="card"><div class="ico">03</div><h3>持久化会话</h3><p>每平台独立 <code>.pw-profile/</code>，人工完成一次人机验证后 Cookie 与设备指纹跨重启复用，后续采集自动接续。</p></div>
+      <div class="card"><div class="ico">04</div><h3>页面内扫码登录</h3><p>BOSS 微信小程序码、智联微信二维码直接显示在管理页，走平台自身接口轮询状态，成功后自动导出 Cookie。</p></div>
+      <div class="card"><div class="ico">05</div><h3>SSE 实时状态</h3><p>任务状态、登录会话、扫码进度通过 Server-Sent Events 推送，页面无需轮询即可看到 <code>idle → waiting_user → verified → completed</code>。</p></div>
+      <div class="card"><div class="ico">06</div><h3>不伪造数据</h3><p>极验图片点选、EdgeOne 人机验证一律如实上报为 <code>needs_login</code>，不做模拟点击、不生成假岗位或假投递结果。</p></div>
+    </div>
+  </section>
+
+  <section id="arch">
+    <h2>架构</h2>
+    <p class="sub">从请求到入库的完整链路，全部由标准库 + 4 个轻量依赖构成。</p>
+    <div class="arch">
+      <div class="flow">
+        <div class="node"><b>浏览器 / curl</b><small>:9527 API · :6866 UI</small></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>FastAPI</b><small>60+ 路由 · Jinja2 页面</small></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>runtime / worker</b><small>线程调度 · SSE 总线</small></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>Playwright</b><small>Chromium + 持久化 profile</small></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>sqlite3</b><small>复用原库 17 张表</small></div>
+      </div>
+      <div class="note">干净 clone 时 <code>db/getjobs.db</code> 会被自动从纯结构 <code>schema.sql</code> 引导创建（不含任何私有数据），因此 CI 可以直接跑完整自检。</div>
+    </div>
+  </section>
+
+  <section id="platforms">
+    <h2>四平台现状</h2>
+    <p class="sub">采集结果以真实卡片入库为准；验证码环节保留人工一次确认的闭环。</p>
+    <table>
+      <thead><tr><th>平台</th><th>状态</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>51job</td><td class="ok">completed</td><td>真实卡片入库，字段完整；已建持久化会话</td></tr>
+        <tr><td>猎聘</td><td class="ok">completed</td><td><code>jobCardPcContainer</code> 卡片采集；自定义 UA 会触发反爬清空页面，故使用浏览器自带 UA</td></tr>
+        <tr><td>智联招聘</td><td class="ok">completed</td><td>EdgeOne 偶发拦截，放行后自适应采集；支持页面内微信扫码登录</td></tr>
+        <tr><td>BOSS直聘</td><td class="warn">needs_login</td><td>极验图片点选需真人完成一次；提供有头验证窗口与小程序码扫码登录</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="start">
+    <h2>快速开始</h2>
+    <p class="sub">Linux / WSL 均可，Python 3.11+。</p>
+    <pre><span class="c"># 1. 克隆并安装依赖</span>
+git clone https://github.com/mingjie1348/get-jobs-python.git
+cd get-jobs-python
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+
+<span class="c"># 2. 启动（首次运行自动建空库）</span>
+./start.sh
+
+<span class="c"># 3. 自检</span>
+curl http://localhost:9527/api/health
+python .github/scripts/smoke.py</pre>
+    <div class="two" style="margin-top:16px">
+      <div class="card"><h3>管理页面</h3><p><a href="http://localhost:6866/">http://localhost:6866/</a> — 平台配置、任务状态、数据统计、扫码登录、分析页。</p></div>
+      <div class="card"><h3>API 文档</h3><p><code>/openapi.json</code> 与 <code>/docs</code> 由 FastAPI 自动生成，共 100+ 路径。</p></div>
+    </div>
+  </section>
+
+  <section id="api">
+    <h2>API 速览</h2>
+    <p class="sub">统一响应 <code>{"success": true, "data": ..., "message": "ok"}</code>；<code>/api/health</code> 保持原样。</p>
+    <pre><span class="c"># 任务状态与统计</span>
+GET  /api/{platform}/status        GET  /api/{platform}/stats
+POST /api/{platform}/start         POST /api/{platform}/stop
+GET  /api/{platform}/stream        <span class="c"># SSE</span>
+
+<span class="c"># 人工验证 / 页面内扫码登录</span>
+POST /api/boss/login               GET  /api/boss/login-status
+POST /api/boss/qr-login            GET  /api/boss/qr-login
+POST /api/boss/qr-login/cancel
+
+<span class="c"># 浏览器自检</span>
+GET  /api/playwright/status
+GET  /api/playwright/probe?platform=liepin&amp;persistent=true</pre>
+    <div class="note">平台占位符为 <code>boss | liepin | 51job | zhilian</code>；浏览器二进制、持久化 profile、真实 Cookie 与数据库均被 <code>.gitignore</code> 排除，不会进入公共仓库。</div>
+  </section>
+
+  <footer>
+    <div>🍀 Get Jobs — Python edition · <a href="https://github.com/mingjie1348/get-jobs-python">mingjie1348/get-jobs-python</a> · 由 GitHub Actions 自动部署</div>
+    <div style="margin-top:6px">本项目仅做真实信息采集与本地管理，不提供自动投递，不绕过平台人机验证。</div>
+  </footer>
+</div>
+</body>
+</html>

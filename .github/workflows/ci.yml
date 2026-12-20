@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.gitignore'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege: this workflow only reads the repository.
+permissions:
+  contents: read
+
+# Cancel superseded runs on the same ref instead of queueing duplicates.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Syntax check
+        run: python -m compileall -q app.py serve.py getjobs
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Bootstrap check (clean clone has no db/getjobs.db)
+        run: python .github/scripts/bootstrap_check.py
+
+      - name: Start server & smoke test
+        run: |
+          python serve.py > /tmp/getjobs-server.log 2>&1 &
+          echo $! > /tmp/getjobs-server.pid
+          python .github/scripts/smoke.py
+          kill "$(cat /tmp/getjobs-server.pid)" || true
+
+      - name: Server log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-log-py${{ matrix.python-version }}
+          path: /tmp/getjobs-server.log
+          if-no-files-found: ignore

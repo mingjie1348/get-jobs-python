@@ -14,6 +14,31 @@ from contextlib import contextmanager
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(ROOT, "db", "getjobs.db")
 
+
+SCHEMA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schema.sql")
+
+
+def ensure_db():
+    """Bootstrap an empty database on a clean clone / CI (no private data shipped).
+
+    The real db/getjobs.db is gitignored; without this, every SQLite-backed
+    endpoint would fail on a fresh checkout and in GitHub Actions.
+    """
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    if os.path.exists(DB_PATH):
+        return
+    with open(SCHEMA_PATH, encoding="utf-8") as f:
+        ddl = f.read()
+    con = sqlite3.connect(DB_PATH, timeout=15)
+    try:
+        con.executescript(ddl)
+        con.commit()
+    finally:
+        con.close()
+
+
+ensure_db()
+
 # whitelists: table names never come from user input
 CONFIG_TABLES = {
     "boss": "boss_config",
