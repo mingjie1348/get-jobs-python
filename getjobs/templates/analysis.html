@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="cards">
+  <div class="card"><div class="card-title">岗位总数</div><div class="card-body"><p class="big">{{ stats.total }}</p></div></div>
+  <div class="card"><div class="card-title">已投递</div><div class="card-body"><p class="big">{{ stats.delivered }}</p></div></div>
+  <div class="card"><div class="card-title">黑名单</div><div class="card-body"><p class="big">{{ blacklist|length }}</p></div></div>
+</section>
+<section class="panel">
+  <h2>{{ platform }} 岗位明细</h2>
+  <table class="tbl"><tbody>
+  {% if jobs %}<thead><tr>{% for k in jobs[0].keys() %}<th>{{ k }}</th>{% endfor %}</tr></thead>
+  {% for j in jobs %}<tr>{% for v in j.values() %}<td class="clip">{{ v if v is not none else '' }}</td>{% endfor %}</tr>{% endfor %}
+  {% else %}<tr><td class="muted">暂无数据</td></tr>{% endif %}</tbody></table>
+</section>
+<section class="panel">
+  <h2>Boss 黑名单</h2>
+  <table class="tbl"><thead><tr><th>id</th><th>type</th><th>value</th><th>created_at</th></tr></thead>
+  <tbody>{% for b in blacklist %}<tr><td>{{ b.id }}</td><td>{{ b.type }}</td><td>{{ b.value }}</td><td>{{ b.created_at }}</td></tr>{% endfor %}</tbody></table>
+</section>
+{% endblock %}

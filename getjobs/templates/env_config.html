@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <h2>AI 接口 / 环境变量</h2>
+  <p class="muted">对应原项目 config 表中的键值，兼容 OpenAI 格式的接口。</p>
+  <form id="env-form" class="form">
+    {% for key in ['BASE_URL', 'API_KEY', 'MODEL'] %}
+    {% set item = kv.get(key) %}
+    <label>
+      <span>{{ key }}</span>
+      <input type="{{ 'password' if key == 'API_KEY' else 'text' }}" name="{{ key }}"
+             value="{{ item.config_value if item else '' }}"
+             placeholder="{{ item.description if item else key }}">
+      <small>{{ item.description if item else '' }}</small>
+    </label>
+    {% endfor %}
+    <button type="submit" class="btn primary">保存配置</button>
+  </form>
+</section>
+<section class="panel">
+  <h2>全部配置项</h2>
+  <table class="tbl"><thead><tr><th>Key</th><th>Value</th><th>分类</th></tr></thead>
+  <tbody>{% for k, v in kv.items() %}<tr><td>{{ k }}</td><td class="mono">{{ v.config_value }}</td><td>{{ v.category }}</td></tr>{% endfor %}</tbody></table>
+</section>
+{% endblock %}

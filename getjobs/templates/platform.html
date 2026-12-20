@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid-2">
+  <section class="panel">
+    <h2>运行控制 · {{ platform }}</h2>
+    <div class="row">
+      <button class="btn primary" data-action="start" data-platform="{{ platform }}">启动任务</button>
+      <button class="btn" data-action="stop" data-platform="{{ platform }}">停止</button>
+      <button class="btn" data-action="status" data-platform="{{ platform }}">刷新状态</button>
+    </div>
+    <div id="status-box" class="status-box">
+      <div>状态：<b id="st-status">{{ status.status }}</b></div>
+      <div>说明：<span id="st-message">{{ status.message }}</span></div>
+      <div>扫描 <b id="st-scanned">{{ status.scanned }}</b> · 入库 {{ stats.total }} · 投递 {{ stats.delivered }}</div>
+    </div>
+    <p class="muted">任务状态通过 SSE 实时推送（/api/{{ platform }}/stream）。</p>
+  </section>
+  <section class="panel">
+    <h2>登录态 / Cookie</h2>
+    <label class="inline"><span>Cookie</span><textarea id="cookie-input" rows="4">{{ cookie.cookie_value or '' }}</textarea></label>
+    <div class="row">
+      <button class="btn" data-action="save-cookie" data-platform="{{ platform }}">保存 Cookie</button>
+      <button class="btn" data-action="logout" data-platform="{{ platform }}">清除</button>
+    </div>
+    <p class="muted">更新时间：{{ cookie.updated_at or '—' }}</p>
+    <h2>人工验证窗口</h2>
+    <p class="muted">BOSS / 智联的人机验证需在 WSLg 桌面由人完成一次；验证通过后程序会在同一会话自动采集并保存会话，后续任务直接复用。</p>
+    <div class="row">
+      <button class="btn primary" data-action="verify" data-platform="{{ platform }}">打开验证窗口</button>
+      <button class="btn" data-action="verify-finish" data-platform="{{ platform }}">结束并保存</button>
+    </div>
+    <pre id="verify-session" class="pre">会话状态：—</pre>
+    {% if platform in ['boss', 'zhilian'] %}
+    <h2>扫码登录（页面内）</h2>
+    <p class="muted">
+      {% if platform == 'boss' %}BOSS直聘：微信小程序码{% else %}智联招聘：微信扫码关注「智联招聘APP」公众号{% endif %}。
+      二维码由平台官方接口实时生成，扫码成功后自动保存登录态 Cookie，采集任务直接复用。
+    </p>
+    <div class="row">
+      <button class="btn primary" data-action="qr-login" data-platform="{{ platform }}">获取二维码</button>
+      <button class="btn" data-action="qr-cancel" data-platform="{{ platform }}">取消</button>
+    </div>
+    <div id="qr-box" class="qr-box">
+      <img id="qr-image" alt="登录二维码" hidden>
+      <a id="qr-link" href="#" target="_blank" rel="noreferrer" hidden>直接打开二维码图片</a>
+    </div>
+    <pre id="qr-state" class="pre">扫码状态：—</pre>
+    {% endif %}
+    <h2>可选项</h2>
+    <div class="chips">{% for t in option_types %}<span class="chip" data-type="{{ t }}">{{ t }}</span>{% endfor %}</div>
+    <pre id="option-result" class="pre">点击上方类型查看选项</pre>
+  </section>
+</div>
+<section class="panel">
+  <h2>平台配置（{{ platform }}）</h2>
+  <form id="cfg-form" data-platform="{{ platform }}" class="form grid-form">
+    {% for k, v in cfg.items() if k not in ['id', 'created_at', 'updated_at'] %}
+    <label><span>{{ k }}</span><input type="text" name="{{ k }}" value="{{ v if v is not none else '' }}"></label>
+    {% endfor %}
+    <div class="form-actions"><button type="submit" class="btn primary">保存配置</button></div>
+  </form>
+</section>
+<section class="panel">
+  <h2>岗位数据（最近 20 条）</h2>
+  <table class="tbl"><tbody>
+  {% if jobs %}
+    <thead><tr>{% for k in jobs[0].keys() %}<th>{{ k }}</th>{% endfor %}</tr></thead>
+    {% for j in jobs %}<tr>{% for v in j.values() %}<td class="clip">{{ v if v is not none else '' }}</td>{% endfor %}</tr>{% endfor %}
+  {% else %}<tr><td class="muted">暂无数据</td></tr>{% endif %}
+  </tbody></table>
+</section>
+{% endblock %}

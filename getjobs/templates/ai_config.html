@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <h2>AI 打招呼配置</h2>
+  <p class="muted">自我介绍与提示词模板，供岗位匹配 / 打招呼语生成使用。</p>
+  <form id="ai-form" class="form">
+    <label><span>自我介绍 introduce</span><textarea name="introduce" rows="6">{{ ai.introduce or '' }}</textarea></label>
+    <label><span>提示词 prompt</span><textarea name="prompt" rows="8">{{ ai.prompt or '' }}</textarea></label>
+    <button type="submit" class="btn primary">保存 AI 配置</button>
+  </form>
+</section>
+<section class="panel">
+  <h2>连通性测试</h2>
+  <div class="row"><input id="ai-q" type="text" placeholder="输入测试内容" value="你好，请简单介绍你自己">
+  <button class="btn" id="ai-test">发送</button></div>
+  <pre id="ai-result" class="pre">尚未测试</pre>
+</section>
+{% endblock %}

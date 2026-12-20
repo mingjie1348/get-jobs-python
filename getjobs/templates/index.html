@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="cards">
+  {% for p in platforms %}
+  {% set s = tasks[p] %}
+  <div class="card">
+    <div class="card-title">{{ p }} <span class="badge {{ 'on' if s.running else '' }}">{{ s.status }}</span></div>
+    <div class="card-body">
+      <p>已扫描 <b>{{ s.scanned }}</b> · 已入库 <b>{{ stats[p].total }}</b> · 已投递 <b>{{ stats[p].delivered }}</b></p>
+      <p class="muted">{{ s.message }}</p>
+    </div>
+    <div class="card-foot"><a href="/{{ p }}/">配置与运行 →</a><a href="/{{ p }}/analysis/">分析</a></div>
+  </div>
+  {% endfor %}
+</section>
+<section class="panel">
+  <h2>运行环境</h2>
+  <table class="tbl">
+    <tr><th>Python 服务</th><td>运行中（FastAPI + uvicorn）</td></tr>
+    <tr><th>API / 页面端口</th><td>9527 / 6866</td></tr>
+    <tr><th>数据库</th><td>db/getjobs.db（SQLite）</td></tr>
+    <tr><th>浏览器引擎</th><td>{{ health.message }}</td></tr>
+  </table>
+</section>
+{% endblock %}
